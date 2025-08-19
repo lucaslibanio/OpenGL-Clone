@@ -1,6 +1,7 @@
 #include "tgaimage.h"
 #include <cmath>
 #include <cstdlib>
+#include <ctime>
 #include <utility>
 
 constexpr TGAColor white   = {255, 255, 255, 255}; // attention, BGRA order
@@ -25,13 +26,14 @@ void line (int ax, int ay, int bx, int by, TGAImage& framebuffer, TGAColor color
         std::swap(ay, by);
     }
 
+    float y = ay;
     for (int x = ax; x <= bx; x++) {
         float t = (x - ax) / static_cast<float>(bx - ax);
-        int y = std::round(ay + t * (by - ay));
         if (steep) // Arruma transposição
             framebuffer.set(y, x, color); 
         else
             framebuffer.set(x, y, color);
+        y += (by - ay) / static_cast<float>(bx - ax);
     }
 }
 
@@ -40,17 +42,13 @@ int main(int argc, char** argv) {
     constexpr int height = 64;
     TGAImage framebuffer(width, height, TGAImage::RGB);
 
-    int ax =  7, ay =  3;
-    int bx = 12, by = 37;
-    int cx = 62, cy = 53;
-
-    line(ax, ay, bx, by, framebuffer, yellow);
-    line(cx, cy, bx, by, framebuffer, white);
-    line(cx, cy, ax, ay, framebuffer, red);
-
-    framebuffer.set(ax, ay, white);
-    framebuffer.set(bx, by, white);
-    framebuffer.set(cx, cy, white);
+    std::srand(std::time({}));
+    for (int i = 0; i < (1 << 24); i++) {
+        int ax = rand()%width, ay = rand()%height;
+        int bx = rand()%width, by = rand()%height;
+        line(ax, ay, bx, by, framebuffer, {rand()%255, rand()%255, rand()%255, rand()%255});
+    }
+ 
 
     framebuffer.write_tga_file("framebuffer.tga");
     return 0;
