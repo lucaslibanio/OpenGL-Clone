@@ -45,38 +45,27 @@ std::tuple<float, float> proj_ort (vec3 v) {
     return { (v[0] + 1) * width/2 , (v[1] + 1) * height/2 };
 }
 
+double signed_triangle_area(int ax, int ay, int bx, int by, int cx, int cy) {
+    return 0.5 *((by-ay)*(bx+ax) + (cy-by)*(cx+bx) + (ay-cy)*(ax+cx));
+}
+
 void triangle(int ax, int ay, int bx, int by, int cx, int cy, TGAImage &framebuffer, TGAColor color) {
-    // ay > by > cy
-    if (cy > by) { std::swap(cx, bx); std::swap(cy, by); }
-    if (cy > ay) { std::swap(cx, ax); std::swap(cy, ay); }
-    if (by > ay) { std::swap(bx, ax); std::swap(by, ay); }
+    int bbminx = std::min(std::min(ax, bx), cx);
+    int bbminy = std::min(std::min(ay, by), cy);
+    int bbmaxx = std::max(std::max(ax, bx), cx);
+    int bbmaxy = std::max(std::max(ay, by), cy);
 
-    int altura_maior = ay - cy;
+    double total_area = signed_triangle_area(ax, ay, bx, by, cx, cy);
 
-    if (cy != by) { 
-        int altura_segmento = by - cy;
-
-        // Rasterizar ao mesmo tempo
-        for (int y = cy; y <= by; y++) {
-            int x1 = cx + (ax - cx) * (y - cy) / altura_maior; // interpolação linear - qual a proporção do x em dada variação de y?
-            int x2 = cx + (bx - cx) * (y - cy) / altura_segmento;
-            framebuffer.set(x1, y, red);
-            framebuffer.set(x2, y, white);
-            line(x1, y, x2, y, framebuffer,green); // Ele não fez assim no tutorial e iterou na mão
-        } 
-    }
-
-    if (by != ay) {
-        int altura_segmento = ay - by;
-
-        for (int y = by; y <= ay; y++) {
-            int x1 = cx + (ax - cx) * (y - cy) / altura_maior; // continua a partir do ponto do segmento AC com ordenada by
-            int x2 = bx + (ax - bx) * (y - by) / altura_segmento;
-            line(x1, y, x2, y, framebuffer,green); 
+#pragma omp parallel for
+    for (int x = bbminx; x <= bbmaxx; x++) 
+        for (int y = bbminy; y <= bbmaxy; y++) {
+            double alpha = signed_triangle_area(x, y, bx, by, cx, cy) / total_area;
+            double beta = signed_triangle_area(x, y, cx, cy, ax, ay) / total_area;
+            double gamma = signed_triangle_area(x, y, ax, ay, bx, by) / total_area;
+            if (alpha < 0 || beta < 0 || gamma < 0) continue;
+            framebuffer.set(x, y, color);
         }
-
-    }
-
 } 
 
 int main(int argc, char** argv) {
