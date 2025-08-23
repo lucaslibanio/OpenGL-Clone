@@ -1,8 +1,10 @@
 #include "tgaimage.h"
 #include "geometry.h"
+#include "model.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <iostream>
 #include <tuple>
 #include <utility>
 
@@ -11,8 +13,8 @@ constexpr TGAColor green   = {  0, 255,   0, 255};
 constexpr TGAColor red     = {  0,   0, 255, 255};
 constexpr TGAColor blue    = {255, 128,  64, 255};
 constexpr TGAColor yellow  = {  0, 200, 255, 255};
-constexpr int width  = 128;
-constexpr int height = 128;
+constexpr int width  = 1080;
+constexpr int height = 1080;
 
 void line (int ax, int ay, int bx, int by, TGAImage& framebuffer, TGAColor color) {
 
@@ -56,6 +58,7 @@ void triangle(int ax, int ay, int bx, int by, int cx, int cy, TGAImage &framebuf
     int bbmaxy = std::max(std::max(ay, by), cy);
 
     double total_area = signed_triangle_area(ax, ay, bx, by, cx, cy);
+    if (total_area < 1) return; // backface culling (?) + discarding triangles that cover less than a pixel
 
 #pragma omp parallel for
     for (int x = bbminx; x <= bbmaxx; x++) 
@@ -69,10 +72,23 @@ void triangle(int ax, int ay, int bx, int by, int cx, int cy, TGAImage &framebuf
 } 
 
 int main(int argc, char** argv) {
+    if (argc != 2) {
+        std::cerr << "Usage: " << argv[0] << " obj/file.obj";
+    }
+
     TGAImage framebuffer(width, height, TGAImage::RGB);
-    triangle(  7, 45, 35, 100, 45,  60, framebuffer, red);
-    triangle(120, 35, 90,   5, 45, 110, framebuffer, white);
-    triangle(115, 83, 80,  90, 85, 120, framebuffer, green);
+    Model model(argv[1]);
+
+    for (int i = 0; i < model.nfaces(); i++) {
+        auto [ax, ay] = proj_ort(model.vertice(i, 0));
+        auto [bx, by] = proj_ort(model.vertice(i, 1));
+        auto [cx, cy] = proj_ort(model.vertice(i, 2));
+        TGAColor random;
+        for (int c = 0; c < 3; c++) random[c] = std::rand() % 255;
+        triangle(ax, ay, bx, by, cx, cy, framebuffer, random);
+    }
+    
+
     framebuffer.write_tga_file("framebuffer.tga");
     return 0;
 }
