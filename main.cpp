@@ -1,10 +1,8 @@
 #include "tgaimage.h"
 #include "geometry.h"
-#include "model.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
-#include <iostream>
 #include <tuple>
 #include <utility>
 
@@ -13,8 +11,8 @@ constexpr TGAColor green   = {  0, 255,   0, 255};
 constexpr TGAColor red     = {  0,   0, 255, 255};
 constexpr TGAColor blue    = {255, 128,  64, 255};
 constexpr TGAColor yellow  = {  0, 200, 255, 255};
-constexpr int width  = 1080;
-constexpr int height = 1080;
+constexpr int width  = 300;
+constexpr int height = 300;
 
 void line (int ax, int ay, int bx, int by, TGAImage& framebuffer, TGAColor color) {
 
@@ -51,7 +49,7 @@ double signed_triangle_area(int ax, int ay, int bx, int by, int cx, int cy) {
     return 0.5 *((by-ay)*(bx+ax) + (cy-by)*(cx+bx) + (ay-cy)*(ax+cx));
 }
 
-void triangle(int ax, int ay, int bx, int by, int cx, int cy, TGAImage &framebuffer, TGAColor color) {
+void triangle(int ax, int ay, int az, int bx, int by, int bz, int cx, int cy, int cz, TGAImage &framebuffer) {
     int bbminx = std::min(std::min(ax, bx), cx);
     int bbminy = std::min(std::min(ay, by), cy);
     int bbmaxx = std::max(std::max(ax, bx), cx);
@@ -67,27 +65,25 @@ void triangle(int ax, int ay, int bx, int by, int cx, int cy, TGAImage &framebuf
             double beta = signed_triangle_area(x, y, cx, cy, ax, ay) / total_area;
             double gamma = signed_triangle_area(x, y, ax, ay, bx, by) / total_area;
             if (alpha < 0 || beta < 0 || gamma < 0) continue;
-            framebuffer.set(x, y, color);
+            unsigned char red = static_cast<unsigned char>(alpha * az);
+            unsigned char blue = static_cast<unsigned char>(beta * bz);
+            unsigned char green = static_cast<unsigned char>(gamma * cz);
+            framebuffer.set(x, y, {red, green, blue});
         }
 } 
 
 int main(int argc, char** argv) {
-    if (argc != 2) {
-        std::cerr << "Usage: " << argv[0] << " obj/file.obj";
-    }
-
     TGAImage framebuffer(width, height, TGAImage::RGB);
-    Model model(argv[1]);
-
-    for (int i = 0; i < model.nfaces(); i++) {
-        auto [ax, ay] = proj_ort(model.vertice(i, 0));
-        auto [bx, by] = proj_ort(model.vertice(i, 1));
-        auto [cx, cy] = proj_ort(model.vertice(i, 2));
-        TGAColor random;
-        for (int c = 0; c < 3; c++) random[c] = std::rand() % 255;
-        triangle(ax, ay, bx, by, cx, cy, framebuffer, random);
-    }
     
+    int ax = 50, ay = 50, az = 255;
+    int bx = 250, by = 50, bz = 255;
+    int cx = 150, cy = 250, cz = 255;
+    int ax2 = 75, ay2 = 63, az2 = 0;
+    int bx2 = 225, by2 = 63, bz2 = 0;
+    int cx2 = 150, cy2 = 225, cz2 = 0;
+
+    triangle(ax, ay, az, bx, by, bz, cx, cy, cz, framebuffer);
+    triangle(ax2, ay2, az2, bx2, by2, bz2, cx2, cy2, cz2, framebuffer);
 
     framebuffer.write_tga_file("framebuffer.tga");
     return 0;
